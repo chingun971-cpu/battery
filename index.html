@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>미래형 배터리 열 폭주 제어 시뮬레이터 (Futuristic Battery Thermal HUD)</title>
+    <!-- Google Fonts: Inter & Orbitron for Sci-Fi HUD look -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+    <!-- Chart.js for high-quality real-time chart -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="index.css">
+</head>
+<body>
+    <div class="hud-container">
+        <!-- HEADER -->
+        <header class="hud-header">
+            <div class="logo">
+                <span class="pulse-icon"></span>
+                <h1>THERMO-SHIELD v1.0.4</h1>
+            </div>
+            <div class="mission-status-bar">
+                <div class="status-item">
+                    <span class="label">미션 목표:</span>
+                    <span class="value goal">누적 발전량 2,000 MWh 달성 & 150°C 미만 유지</span>
+                </div>
+                <div class="status-item">
+                    <span class="label">발전량:</span>
+                    <span class="value" id="energy-progress">0 / 2,000 MWh</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- MAIN LAYOUT -->
+        <main class="hud-main">
+            <!-- LEFT: CONTROLS & INFO -->
+            <section class="panel control-panel">
+                <h2 class="panel-title">CONTROL INTERFACE</h2>
+                
+                <!-- Mission Information -->
+                <div class="info-box glass">
+                    <h3>현재 상태: <span id="mission-state" class="state-idle">대기 중</span></h3>
+                    <p id="mission-desc">배터리 팩의 안정성을 유지하며 에너지를 안전하게 공급하십시오. 온도가 150°C를 초과하면 열 폭주 체인이 활성화됩니다.</p>
+                </div>
+
+                <!-- Simulation Settings -->
+                <div class="control-group">
+                    <label class="control-label">배터리 출력 부하 (전류 조절)</label>
+                    <div class="slider-container">
+                        <input type="range" id="load-slider" min="10" max="150" value="50" step="5">
+                        <span id="load-value" class="hud-value">50 A</span>
+                    </div>
+                    <p class="help-text">출력이 높을수록 발전 속도가 빨라지지만 아레니우스 법칙에 의해 발열 속도가 기하급수적으로 증가합니다.</p>
+                </div>
+
+                <!-- Coolant Selection (The Chemical Variable) -->
+                <div class="control-group">
+                    <label class="control-label">화학 냉각재(Active Coolant) 선택</label>
+                    <div class="coolant-grid">
+                        <button class="coolant-btn active" data-coolant="air" id="btn-air">
+                            <span class="btn-name">일반 공랭 (Air)</span>
+                            <span class="btn-desc">열 방출계수 낮음, 안정적</span>
+                        </button>
+                        <button class="coolant-btn" data-coolant="pcm" id="btn-pcm">
+                            <span class="btn-name">상변화물질 (PCM)</span>
+                            <span class="btn-desc">60°C 부근 잠열(Latent) 흡수</span>
+                        </button>
+                        <button class="coolant-btn" data-coolant="hydrogel" id="btn-hydrogel">
+                            <span class="btn-name">하이드로겔 (Hydrogel)</span>
+                            <span class="btn-desc">기화 엔탈피 이용 순간 급각 냉각</span>
+                        </button>
+                        <button class="coolant-btn" data-coolant="nitrogen" id="btn-nitrogen">
+                            <span class="btn-name">액체 질소 (LN2)</span>
+                            <span class="btn-desc">초저온 냉각, 냉각재 소모율 빠름</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="actions">
+                    <button id="btn-start" class="btn primary-btn">시뮬레이션 시작</button>
+                    <button id="btn-reset" class="btn secondary-btn">초기화</button>
+                </div>
+            </section>
+
+            <!-- CENTER: 4x4 CELL GRID ANIMATION -->
+            <section class="panel grid-panel">
+                <h2 class="panel-title">BATTERY CELL MATRIX (4x4)</h2>
+                <div class="grid-container" id="battery-grid">
+                    <!-- Javascript will generate 16 cells here -->
+                </div>
+                <div class="legend">
+                    <div class="legend-item"><span class="legend-color safe"></span> 안심 (<60°C)</div>
+                    <div class="legend-item"><span class="legend-color warning"></span> 경고 (60°C - 100°C)</div>
+                    <div class="legend-item"><span class="legend-color danger"></span> 위험 (100°C - 149°C)</div>
+                    <div class="legend-item"><span class="legend-color runaway"></span> 열 폭주 (≥150°C)</div>
+                </div>
+            </section>
+
+            <!-- RIGHT: LIVE MONITOR & CHARTS -->
+            <section class="panel monitor-panel">
+                <h2 class="panel-title">REAL-TIME TELEMETRY</h2>
+                
+                <!-- Telemetry Stats -->
+                <div class="telemetry-grid">
+                    <div class="telemetry-card">
+                        <span class="title">최대 셀 온도</span>
+                        <span class="value" id="stat-max-temp">25.0 °C</span>
+                    </div>
+                    <div class="telemetry-card">
+                        <span class="title">평균 셀 온도</span>
+                        <span class="value" id="stat-avg-temp">25.0 °C</span>
+                    </div>
+                    <div class="telemetry-card">
+                        <span class="title">냉각 성능 효율</span>
+                        <span class="value" id="stat-cool-efficiency">100%</span>
+                    </div>
+                    <div class="telemetry-card">
+                        <span class="title">냉각제 잔여량</span>
+                        <div class="coolant-bar-container">
+                            <div class="coolant-bar-fill" id="coolant-reservoir" style="width: 100%;"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Real-time Chart -->
+                <div class="chart-container">
+                    <canvas id="tempChart"></canvas>
+                </div>
+            </section>
+        </main>
+
+        <!-- CHEMLAB BRIEFING MODAL / PANEL -->
+        <footer class="hud-footer glass">
+            <h3>미래 배터리 냉각의 화학적 메커니즘</h3>
+            <div class="chem-theory-grid">
+                <div class="theory-card">
+                    <h4>잠열(Latent Heat) 흡수</h4>
+                    <p><strong>상변화물질(PCM)</strong>은 상전이 시 많은 에너지를 흡수합니다. 본 시뮬레이션에서는 온도가 고체-액체 상전이 온도인 60°C에 도달할 시 잠열 흡수가 트리거되어 온도 상승이 일시적으로 정체하게 됩니다.</p>
+                </div>
+                <div class="theory-card">
+                    <h4>엔탈피 기반 기화 냉각</h4>
+                    <p><strong>하이드로그린겔</strong>은 고분자 네트워크 속 수분의 강한 기화열($\Delta H_{vap} = 2260 \text{ kJ/kg}$)을 사용합니다. 물이 증발하면서 열을 고속 탈취하여 폭주 직전의 배터리를 구출합니다.</p>
+                </div>
+                <div class="theory-card">
+                    <h4>아레니우스 자가발열식</h4>
+                    <p>온도가 올라갈수록 양극재 분해 반응 속도가 지수함수($k = A e^{-E_a / RT}$)로 증가합니다. 즉, 100°C가 넘어가면 쿨링 효율이 떨어지는 순간 즉각적으로 온도가 폭발하게 됩니다.</p>
+                </div>
+            </div>
+        </footer>
+
+        <!-- MODAL DIALOGS -->
+        <div id="modal-screen" class="modal-overlay hidden">
+            <div class="modal-content glass">
+                <h2 id="modal-title">MISSION COMPLETED</h2>
+                <p id="modal-message">성공적으로 안전 온도 이내에서 누적 발전량을 확보했습니다.</p>
+                <button id="btn-modal-close" class="btn primary-btn">다시 시도</button>
+            </div>
+        </div>
+    </div>
+    <script src="app.js"></script>
+</body>
+</html>
